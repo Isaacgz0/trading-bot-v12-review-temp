@@ -17,12 +17,14 @@ __all__ = [name for name in dir(_base) if not name.startswith("_")]
 globals().update({name: getattr(_base, name) for name in __all__})
 
 V12_VERSION = "v12-calendar-time-bootstrap-purged-splits-exit-boundary-v1"
+_original_model_config_hash = _base.model_config_hash
+_original_trade_metrics = _base.trade_metrics
 _LAST_PURGE_COUNTS = {"development": 0, "selection": 0}
 
 
 def model_config_hash():
     """Distinct hash: a V11/V8 validation report cannot unlock the V12 bot."""
-    payload = f"{_base.model_config_hash()}|{V12_VERSION}"
+    payload = f"{_original_model_config_hash()}|{V12_VERSION}"
     return hashlib.sha256(payload.encode("utf-8")).hexdigest()[:12]
 
 
@@ -144,7 +146,7 @@ def trade_metrics(trades):
         _base.bootstrap_mean_ci = lambda values, **kw: bootstrap_mean_ci(
             values, exit_times=trades["exit_time"], **kw
         )
-        return _base.trade_metrics(trades)
+        return _original_trade_metrics(trades)
     finally:
         _base.bootstrap_mean_ci = original
 
