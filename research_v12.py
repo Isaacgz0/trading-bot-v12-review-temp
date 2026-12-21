@@ -2,7 +2,7 @@
 Run V12 statistical validation and write edge_report_v12.json. Existing V11 reports are not accepted.
 
     python research_v12.py                       # download 730 days of BTC/USD, validate
-    python research_v8.py --days 540
+    python research_v12.py --days 540
     python research_v8.py --csv bars.csv        # your own hourly bars
     python research_v8.py --synthetic edge      # demo on fake data (cannot unlock the bot)
     python research_v8.py --synthetic noedge
@@ -176,7 +176,7 @@ def run(args, now=None):
         from v8_data import AlpacaData
         bars = AlpacaData(days=args.days).history()
         source = "alpaca"
-        out_name = "edge_report.json"
+        out_name = "edge_report_v12.json"
 
     report = V.run_research(bars)
     report["source"] = source
