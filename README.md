@@ -1,97 +1,117 @@
-# BTC bot V8 (paper trading only)
+# BTC/USD research bot V12
 
-V8 is a reliability and honesty release. It answers one question with evidence:
-**does this strategy have an edge, or not?** Expect the answer to be "no" or "not proven" most of the time.
+V12 is a separate paper-only research and execution release built from the uploaded V11 source snapshot. V11 remains on the \`v12-source\` branch. All V12 work is isolated on \`v12-development\`.
 
-## Setup (Windows PowerShell shown; use `set` in cmd.exe)
-```
-pip install -r requirements.txt
-$env:ALPACA_KEY="your PAPER key"
-$env:ALPACA_SECRET="your PAPER secret"
-```
-Turn off sleep/hibernation on the PC, or the bot silently stops (it will notice and log a LOOP GAP when it wakes).
+## Safety
 
-## Running on Windows
-1. Install Python 3.10+ from python.org and tick **Add python.exe to PATH**.
-2. Put this folder somewhere plain, like `C:\bot`. Avoid Desktop, Documents and OneDrive: sync tools lock files.
-3. Double-click `install.bat` once.
-4. Save your PAPER keys once. Open PowerShell and run:
-   ```
-   setx ALPACA_KEY "your paper key"
-   setx ALPACA_SECRET "your paper secret"
-   ```
-   Then close PowerShell. `setx` only affects windows opened afterwards (including double-clicked .bat files).
-5. Double-click `preflight.bat`, then `preflight_order_test.bat`, then `research.bat`.
-6. Double-click `start_bot.bat` (or `start_bot_explore.bat` for a plumbing test). **Leave that window open.**
-7. `report.bat` shows the report. `stop_bot.bat` halts and sells; `resume_bot.bat` lets it trade again.
+- The Alpaca adapter is constructed with \`paper=True\`. There is no live-trading mode.
+- Do not add API keys, secrets, account identifiers, or \`.env\` files to Git.
+- V12 does not place orders during research. \`preflight_v12.py\` is read-only unless the explicit \`--order-test\` option is used; that test is paper-only and can leave a paper position open if the broker becomes unavailable.
+- The current historical dataset is **not an untouched final holdout**. V11 already examined overlapping historical prices. V12 deliberately downgrades any apparent \`EDGE_LIKELY\` result whose final period begins on or before 2026-12-20 UTC. A fresh final period must begin entirely after that cutoff.
 
-Windows settings that matter for a week-long run:
-- Settings > System > Power > Screen and sleep: set sleep to **Never** when plugged in.
-- Laptop: Control Panel > Power Options > "Choose what closing the lid does" > **Do nothing** (plugged in).
-- Windows Update restarts can kill the bot overnight. Set Active hours or pause updates. The bot recovers its state on restart but is not trading while down.
-- Keep the clock synced (Settings > Time & language > Sync now).
-- Do not keep `trades.csv` or `predictions.csv` open in Excel. Copy them first. The bot tolerates a locked file (it retries and loses nothing), but copying is safer.
-- Only one bot per folder: a second copy is refused.
-- If SmartScreen warns about a downloaded .bat, choose More info > Run anyway, or run the commands in PowerShell instead.
+## V12 research changes
 
-## Running as a service on Arch Linux (systemd)
-1. Copy this folder to the server, then: `sudo bash setup_service_arch.sh` (creates the `tradingbot` user, `/opt/trading_bot`, a virtualenv, `/etc/trading_bot.env` and the unit; starts nothing).
-2. `sudo nano /etc/trading_bot.env` and put in your PAPER keys (`ALPACA_KEY=...`, `ALPACA_SECRET=...`, no quotes).
-3. `sudo -u tradingbot bash -c 'set -a; . /etc/trading_bot.env; set +a; cd /opt/trading_bot && ./venv/bin/python preflight_v8.py --order-test'`
-4. `sudo -u tradingbot /opt/trading_bot/venv/bin/python /opt/trading_bot/research_v8.py --dir /opt/trading_bot`
-5. `sudo systemctl enable --now trading_bot` (starts now and at every boot)
+- Walk-forward folds purge the full four-bar label horizon before each test block.
+- Development and selection partitions are purged where their forward label windows reach the next partition.
+- Trade simulation allows the next signal at \`t+3\` to enter at the same \`t+4\` open where the prior fixed-horizon trade exits.
+- Confidence intervals use non-circular calendar-time moving blocks, retaining hours with no trades.
+- The model/config hash is versioned so an older V11 report cannot validate a V12 configuration.
+- The final holdout is one-look only. Prior \`research_history.json\` is read as contamination evidence; V12 writes its own \`research_history_v12.json\`.
 
-| Task | Command |
-|---|---|
-| Status / live log | `systemctl status trading_bot` / `journalctl -u trading_bot -f` |
-| Stop / start | `sudo systemctl stop trading_bot` / `sudo systemctl start trading_bot` |
-| Halt + sell, bot stays up | `sudo touch /opt/trading_bot/STOP` (resume: `sudo rm /opt/trading_bot/STOP`) |
-| Report | `sudo -u tradingbot /opt/trading_bot/venv/bin/python /opt/trading_bot/report_v8.py --dir /opt/trading_bot` |
-| Explore mode | add `--explore` to the `ExecStart=` line, `sudo systemctl daemon-reload`, restart |
+## Install
 
-The edge report expires after 14 days; re-run step 4 when it does. Never run the bot on two machines against the same Alpaca account.
+Python 3.12 is the CI target. On Arch Linux, use a virtual environment rather than installing project packages into the system Python.
 
-## Order of operations
-1. `python -m unittest test_v8 test_bot_v8 test_research_v8 test_alpaca_adapter test_preflight` (about 25 s, 94 tests, all pass)
-2. `python preflight_v8.py` read-only checks of keys, BTC/USD, market data, folder
-3. `python preflight_v8.py --order-test` buys and sells ~$20 on the PAPER account through the same code the bot uses, and reports what a round trip really cost. **Do this before anything else.**
-4. `python research_v8.py` downloads 730 days of hourly BTC/USD, runs walk-forward validation, writes `edge_report.json`
-5. `python bot_v8.py` (add `--explore` only for plumbing tests, see below)
-6. `python report_v8.py` any time. The bot also writes `daily_reports/<date>.txt` each UTC day change.
+\`\`\`bash
+python -m venv .venv
+source .venv/bin/activate
+python -m pip install --upgrade pip
+python -m pip install -r requirements.txt
+\`\`\`
 
-## Will it trade?
-Only if `edge_report.json` says `EDGE_LIKELY`, is under 14 days old, comes from real data, and matches the
-current model config. Otherwise it still runs, reconciles with the broker and logs every prediction
-(forward evidence keeps accumulating), but places no orders.
+On Windows PowerShell:
 
-`python bot_v8.py --explore` trades on paper without a validated edge, to watch orders flow for a few days.
-Those trades are tagged `explore` and are NOT evidence of an edge.
+\`\`\`powershell
+py -3.12 -m venv .venv
+.\.venv\Scripts\Activate.ps1
+python -m pip install --upgrade pip
+python -m pip install -r requirements.txt
+\`\`\`
 
-## Operator commands (create an empty file in the bot folder)
-| File | Effect |
-|---|---|
-| `STOP` | Block entries, cancel entry orders, flatten when safe. Deleting it clears only this halt. |
-| `RESET_HALT` | Clears a max-drawdown halt (those never clear themselves). |
-| `ADOPT_POSITION` | Make the ledger accept a position the broker holds that the bot did not open. |
+## Run tests
 
-## Halts
-`kill_switch` (STOP file), `max_total_drawdown` (manual reset), `daily_loss` (clears next UTC day),
-`repeated_errors` (flattens, then clears when the API responds again).
+\`\`\`bash
+python -m compileall -q .
+python -m unittest discover -v
+\`\`\`
 
-## Verdicts
-- `EDGE_LIKELY`: positive after costs in a final period nobody tuned on, still positive at 1.5x costs, beats
-  entering with no model, consistent across periods, t-stat >= 2 AND a 95% bootstrap interval above zero.
-- `INCONCLUSIVE`: not enough evidence either way. `NO_EDGE`: probably does not work.
-- The final period is a one-shot exam. After 3 looks at (nearly) the same period, EDGE_LIKELY is downgraded.
+GitHub Actions runs the same compile and unit-test commands on pushes to \`v12-development\`.
 
-## What the bot does (and no longer does)
-Enter on a validated signal, hold exactly 3 hours (the horizon the model was validated on), exit. A $5
-disaster stop and a 4 h cooldown after it are the only extras. The trailing stop, take-profit and model-exit
-rules from earlier versions were removed because nothing validated them.
+## Run V12 research
 
-## Known limits
-- Backtests assume a fixed 3-hour hold and fills at the bar close plus estimated costs (0.25% fee + 0.05% slippage per side). Compare with the cost the order test measures.
-- The Alpaca adapter was verified against the real alpaca-py classes and error types, not against live servers. Step 3 closes that gap.
-- Alpaca may take crypto fees out of the BTC you receive, leaving the position slightly smaller than the fill. The bot never sells more than the broker holds, and lets its ledger follow the broker for gaps under 1% (it logs a warning when it does). Larger gaps are treated as a position mismatch.
-- 25% of 730 days is a modest final test. INCONCLUSIVE is a normal and honest outcome.
-- No live-trading switch exists, on purpose.
+Historical crypto data is public and does not require Alpaca trading credentials:
+
+\`\`\`bash
+python research_v12.py --days 730 --dir ./v12_data
+\`\`\`
+
+Or use a CSV with timestamp, open, high, low, close, and volume columns:
+
+\`\`\`bash
+python research_v12.py --csv bars.csv --dir ./v12_data
+\`\`\`
+
+Synthetic controls are for tests and demonstrations only. They cannot unlock the bot:
+
+\`\`\`bash
+python research_v12.py --synthetic edge
+python research_v12.py --synthetic noedge
+\`\`\`
+
+The report is written to \`edge_report_v12.json\` and the look history to \`research_history_v12.json\`. Keep any existing V11 \`research_history.json\` in the same research directory so prior final-period exposure is included.
+
+## Paper preflight and bot
+
+Set PAPER-account credentials in the environment only. Do not place them in source files:
+
+\`\`\`bash
+export ALPACA_KEY="your-paper-key"
+export ALPACA_SECRET="your-paper-secret"
+\`\`\`
+
+PowerShell:
+
+\`\`\`powershell
+$env:ALPACA_KEY = "your-paper-key"
+$env:ALPACA_SECRET = "your-paper-secret"
+\`\`\`
+
+Run read-only checks first:
+
+\`\`\`bash
+python preflight_v12.py --dir ./v12_data
+\`\`\`
+
+Only if intentionally testing the order plumbing, run the explicit paper order test and verify the Alpaca PAPER dashboard afterwards:
+
+\`\`\`bash
+python preflight_v12.py --order-test --notional 20 --dir ./v12_order_test
+\`\`\`
+
+Start the paper bot only after reviewing the V12 report and preflight output:
+
+\`\`\`bash
+python bot_v12.py --dir ./v12_data
+\`\`\`
+
+The bot defaults to \`validated_only\`. An \`INCONCLUSIVE\`, \`NO_EDGE\`, contaminated holdout, stale report, or mismatched config hash blocks entries. Do not switch to explore mode as a substitute for evidence.
+
+Print the report:
+
+\`\`\`bash
+python report_v12.py --dir ./v12_data
+\`\`\`
+
+## Important interpretation
+
+\`EDGE_LIKELY\` is a statistical label, not a promise of profitability. Historical simulations do not establish that live fills, fees, slippage, liquidity, or market regimes will match assumptions. The V12 holdout gate intentionally prevents the already-inspected V11 period from being presented as new evidence. Continue collecting forward paper data, freeze the strategy before evaluating a genuinely unseen period, and do not tune against that final period.
