@@ -442,7 +442,7 @@ class TestMarketData(unittest.TestCase):
         raw = alpaca_style_bars(100, skip=(10, 11, 40))          # Alpaca omits hours with no trades
         hist = AlpacaData(client=FakeDataClient(raw), days=10).history()
 
-        self.assertEqual(list(hist.columns), ["open", "high", "low", "close", "volume"])
+        self.assertEqual(list(hist.columns), ["open", "high", "low", "close", "volume", "_gap"])
         self.assertEqual(len(hist), 100)
         self.assertTrue((hist.index.to_series().diff().dropna() == pd.Timedelta(hours=1)).all())
         self.assertEqual(hist["volume"].iloc[10], 0.0)           # gap hour: no volume...
