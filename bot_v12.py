@@ -4,8 +4,7 @@ V12 paper-trading bot.
 What changed in philosophy: the bot only opens positions when research_v12.py has
 produced a FRESH edge report whose verdict is EDGE_LIKELY. Otherwise it still runs,
 reconciles, and logs every prediction (so forward evidence accumulates), but it does
-not trade. ENTRY_POLICY = "paper_explore" overrides that gate for plumbing tests on
-a paper account, and every such trade is tagged "explore".
+not trade. V12 has no unvalidated explore-mode bypass.
 
 PAPER ONLY. There is deliberately no live-mode switch in this file.
 
@@ -634,9 +633,6 @@ class Bot:
         if notional < cfg.min_order_usd:
             log.warning("Not enough cash: %.2f", cash)
             return
-
-        if tag == "explore":
-            log.warning("EXPLORE MODE entry: no validated edge. Paper plumbing test only.")
 
         cid = self.mgr.submit_entry(notional, "model_entry", tag)
 
