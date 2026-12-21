@@ -756,10 +756,8 @@ def main(argv=None):
     from v8_data import AlpacaData
     from alpaca.trading.client import TradingClient
 
-    parser = argparse.ArgumentParser(description="V8 BTC paper-trading bot")
+    parser = argparse.ArgumentParser(description="V12 BTC paper-trading bot")
     parser.add_argument("--dir", default=".", help="folder for state, logs and reports")
-    parser.add_argument("--explore", action="store_true",
-                        help="PLUMBING TEST: trade on paper WITHOUT a validated edge (tagged 'explore')")
     args = parser.parse_args(argv)
 
     base = Path(args.dir)
@@ -779,18 +777,14 @@ def main(argv=None):
     # PAPER ONLY. Do not add a live switch here.
     trading = TradingClient(os.environ["ALPACA_KEY"], os.environ["ALPACA_SECRET"], paper=True)
 
-    cfg = BotConfig(entry_policy="paper_explore" if args.explore else "validated_only")
+    cfg = BotConfig(entry_policy="validated_only")
     bot = Bot(AlpacaBroker(trading), AlpacaData(days=730), Paths(base), cfg)
 
     print("=" * 50)
-    print(" BTC BOT V8 (paper only)")
+    print(" BTC BOT V12 (paper only)")
     print("=" * 50)
     print("Folder:", base.resolve())
     print("Entry policy:", cfg.entry_policy)
-
-    if args.explore:
-        print("*** EXPLORE MODE: trading WITHOUT a validated edge. This tests plumbing only.")
-        print("*** Results from this mode are not evidence that the strategy works.")
 
     allowed, edge, tag, note = bot.entry_decision()
     print("Entries allowed right now:", allowed, "-", note)
