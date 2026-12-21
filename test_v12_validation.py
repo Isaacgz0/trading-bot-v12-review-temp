@@ -19,13 +19,26 @@ class TestV12Validation(unittest.TestCase):
         self.assertEqual(trades.iloc[0]["exit_time"], idx[0] + pd.Timedelta(hours=4))
         self.assertEqual(trades.iloc[1]["exit_time"], idx[3] + pd.Timedelta(hours=4))
 
+    def test_walk_forward_embargo_covers_full_label_horizon(self):
+        bars = V.synthetic_bars(n=2600, edge=False, seed=17)
+        ds = V.make_dataset(bars)
+        oos = V.walk_forward(ds)
+        self.assertGreater(len(oos), 0)
+        for _, fold in oos.groupby("fold"):
+            first_signal = fold.index[0]
+            train_end = fold["train_end"].iloc[0]
+            self.assertGreaterEqual(
+                first_signal - train_end,
+                pd.Timedelta(hours=V.EMBARGO + 1),
+            )
+
     def test_purged_splits_remove_label_overlap(self):
         idx = pd.date_range("2025-01-01", periods=100, freq="h", tz="UTC")
         oos = pd.DataFrame({"x": np.arange(100)}, index=idx)
         dev, selection, final = V.split_periods(oos)
         self.assertLess(dev.index[-1] + pd.Timedelta(hours=V.LABEL_FORWARD_BARS), selection.index[0])
         self.assertLess(selection.index[-1] + pd.Timedelta(hours=V.LABEL_FORWARD_BARS), final.index[0])
-        self.assertGreater(V._LAST_PURGE_COUNTS["development"], 0)
+        self.assertGreater(V.PURGED_BOUNDARY_SAMPLES["development"], 0)
         self.assertGreater(V._LAST_PURGE_COUNTS["selection"], 0)
 
     def test_calendar_bootstrap_is_deterministic_and_handles_quiet_hours(self):
@@ -49,7 +62,7 @@ class TestV12Validation(unittest.TestCase):
         report = V.run_research(bars)
         self.assertEqual(report["research_version"], V.V12_VERSION)
         self.assertIn("calendar-time", report["bootstrap_method"])
-        self.assertIn("purged_boundary_samples", report)
+        self.assertIn("purged_boundary_samples", report)\n        self.assertIn(report["holdout_status"], {"CONTAMINATED", "UNSEEN_CANDIDATE"})
 
 
 if __name__ == "__main__":
