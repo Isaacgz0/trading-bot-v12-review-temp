@@ -1,5 +1,5 @@
 """
-V8 paper-trading bot.
+V12 paper-trading bot.
 
 What changed in philosophy: the bot only opens positions when research_v12.py has
 produced a FRESH edge report whose verdict is EDGE_LIKELY. Otherwise it still runs,
@@ -61,8 +61,7 @@ class BotConfig:
     check_every: float = 300
 
     # entry gating
-    entry_policy: str = "validated_only"      # or "paper_explore" (plumbing tests only)
-    explore_edge: float = 0.08
+    entry_policy: str = "validated_only"
     max_report_age_days: float = 14
 
     error_halt_after: int = 20
@@ -317,12 +316,9 @@ class Bot:
 
     def entry_decision(self):
         """Returns (allowed, edge, tag, note)."""
-        explore = self.cfg.entry_policy == "paper_explore"
         report = self.load_edge_report()
 
         def blocked(note):
-            if explore:
-                return True, self.cfg.explore_edge, "explore", f"UNVALIDATED: {note}"
             return False, None, None, note
 
         if report is None:
