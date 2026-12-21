@@ -182,8 +182,14 @@ def run(args, now=None):
     report["source"] = source
     report["generated_utc"] = (now or datetime.now(timezone.utc)).isoformat()
 
-    history_path = base / "research_history.json"
-    history = load_history(history_path) if source != "synthetic" else []
+    history_path = base / "research_history_v12.json"
+    # Prior V11/V8 final periods were already inspected. They remain contamination
+    # evidence even though V12 has a new config hash and corrected methodology.
+    legacy_history_path = base / "research_history.json"
+    history = (
+        load_history(legacy_history_path) + load_history(history_path)
+        if source != "synthetic" else []
+    )
 
     report = apply_contamination_rules(report, history)
 
