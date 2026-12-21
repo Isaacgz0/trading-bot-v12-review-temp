@@ -39,7 +39,7 @@ class TestV12Validation(unittest.TestCase):
         self.assertLess(dev.index[-1] + pd.Timedelta(hours=V.LABEL_FORWARD_BARS), selection.index[0])
         self.assertLess(selection.index[-1] + pd.Timedelta(hours=V.LABEL_FORWARD_BARS), final.index[0])
         self.assertGreater(V.PURGED_BOUNDARY_SAMPLES["development"], 0)
-        self.assertGreater(V._LAST_PURGE_COUNTS["selection"], 0)
+        self.assertGreater(V.PURGED_BOUNDARY_SAMPLES["selection"], 0)
 
     def test_calendar_bootstrap_is_deterministic_and_handles_quiet_hours(self):
         idx = pd.date_range("2025-01-01", periods=240, freq="h", tz="UTC")
@@ -62,7 +62,8 @@ class TestV12Validation(unittest.TestCase):
         report = V.run_research(bars)
         self.assertEqual(report["research_version"], V.V12_VERSION)
         self.assertIn("calendar-time", report["bootstrap_method"])
-        self.assertIn("purged_boundary_samples", report)\n        self.assertIn(report["holdout_status"], {"CONTAMINATED", "UNSEEN_CANDIDATE"})
+        self.assertIn("purged_boundary_samples", report)
+        self.assertIn(report["holdout_status"], {"CONTAMINATED", "UNSEEN_CANDIDATE"})
 
 
 if __name__ == "__main__":
