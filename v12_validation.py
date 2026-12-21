@@ -17,6 +17,7 @@ __all__ = [name for name in dir(_base) if not name.startswith("_")]
 globals().update({name: getattr(_base, name) for name in __all__})
 
 V12_VERSION = "v12-calendar-time-bootstrap-purged-splits-exit-boundary-v1"
+HISTORICAL_HOLDOUT_CUTOFF = "2026-12-20T00:00:00Z"
 
 # A training label from signal T-1 exits at T+3. The first test signal must
 # therefore begin no earlier than T+4 to avoid sharing that boundary outcome.
@@ -228,6 +229,25 @@ def run_research(bars):
     report["bootstrap_method"] = "calendar-time moving-block; hourly bins; non-circular"
     report["split_policy"] = "chronological with LABEL_FORWARD_BARS outcome purge"
     report["simulation_spacing"] = "re-entry at prior exit open boundary"
+    final = report.get("final_test")
+    if final and final.get("start"):
+        pristine_after = pd.Timestamp(HISTORICAL_HOLDOUT_CUTOFF)
+        final_start = pd.Timestamp(final["start"])
+        report["holdout_status"] = (
+            "UNSEEN_CANDIDATE" if final_start > pristine_after else "CONTAMINATED"
+        )
+        report["holdout_cutoff_utc"] = HISTORICAL_HOLDOUT_CUTOFF
+        if final_start <= pristine_after:
+            reason = (
+                "Final-test data begins on or before the V12 fresh-data cutoff "
+                f"({HISTORICAL_HOLDOUT_CUTOFF}). Previously inspected historical "
+                "prices cannot be reused as a pristine final holdout."
+            )
+            report.setdefault("reasons", []).append(reason)
+            if report.get("verdict") == "EDGE_LIKELY":
+                report["verdict"] = "INCONCLUSIVE"
+    else:
+        report["holdout_status"] = "UNAVAILABLE"
     return _base.clean(report)
 
 
