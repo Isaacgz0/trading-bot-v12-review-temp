@@ -17,6 +17,45 @@ __all__ = [name for name in dir(_base) if not name.startswith("_")]
 globals().update({name: getattr(_base, name) for name in __all__})
 
 V12_VERSION = "v12-calendar-time-bootstrap-purged-splits-exit-boundary-v1"
+
+# A training label from signal T-1 exits at T+3. The first test signal must
+# therefore begin no earlier than T+4 to avoid sharing that boundary outcome.
+_base.EMBARGO = _base.LABEL_FORWARD_BARS
+EMBARGO = _base.EMBARGO
+
+
+def walk_forward(ds, min_train=_base.MIN_TRAIN_BARS,
+                 test_size=_base.TEST_BARS, embargo=_base.LABEL_FORWARD_BARS):
+    """Expanding walk-forward with a full label-horizon purge before each test block."""
+    embargo = max(int(embargo), _base.LABEL_FORWARD_BARS)
+    X = _base._clean_features(ds)
+    ok = X.notna().all(axis=1)
+    y = ds["target"]
+    n = len(ds)
+    parts = []
+    fold = 0
+    T = min_train
+    while T + embargo < n:
+        train_mask = ok.iloc[:T] & y.iloc[:T].notna()
+        Xtr, ytr = X.iloc[:T][train_mask], y.iloc[:T][train_mask]
+        t0 = T + embargo
+        t1 = min(t0 + test_size, n)
+        test_ok = ok.iloc[t0:t1]
+        if len(ytr) >= _base.MIN_TRAIN_SAMPLES and ytr.nunique() == 2 and test_ok.any():
+            model = _base.fit_model(Xtr, ytr)
+            Xte = X.iloc[t0:t1][test_ok]
+            frame = ds.iloc[t0:t1].loc[
+                Xte.index, ["close", "future_return", "target", "trend_up", "rsi", "atr_pct"]
+            ].copy()
+            frame["prob"] = _base._p_positive(model, Xte)
+            frame["base_rate"] = float(ytr.mean())
+            frame["fold"] = fold
+            frame["train_end"] = ds.index[T - 1]
+            parts.append(frame)
+            fold += 1
+        T += test_size
+    return pd.concat(parts) if parts else pd.DataFrame()
+
 _original_model_config_hash = _base.model_config_hash
 _original_trade_metrics = _base.trade_metrics
 _LAST_PURGE_COUNTS = {"development": 0, "selection": 0}
@@ -194,6 +233,7 @@ def run_research(bars):
 
 # Patch shared module globals so evaluate_edge and final_verdict use V12.
 _base.model_config_hash = model_config_hash
+_base.walk_forward = walk_forward
 _base.simulate_trades = simulate_trades
 _base.bootstrap_mean_ci = bootstrap_mean_ci
 _base.trade_metrics = trade_metrics
@@ -202,6 +242,7 @@ _base.run_research = run_research
 
 globals().update({name: getattr(_base, name) for name in __all__})
 model_config_hash = _base.model_config_hash
+walk_forward = _base.walk_forward
 simulate_trades = _base.simulate_trades
 bootstrap_mean_ci = _base.bootstrap_mean_ci
 trade_metrics = _base.trade_metrics
