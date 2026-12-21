@@ -4,7 +4,7 @@ on:
   push:
     branches: [v12-development]
   pull_request:
-    branches: [v12-development]
+    branches: [v12-source]
 
 jobs:
   tests:
