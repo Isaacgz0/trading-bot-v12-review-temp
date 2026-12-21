@@ -20,6 +20,9 @@ from sklearn.pipeline import make_pipeline
 from sklearn.preprocessing import StandardScaler
 
 
+V12_VERSION = "V12"
+PURGED_BOUNDARY_SAMPLES = {"development": 0, "selection": 0}
+
 # ============================================================
 # MODEL / STRATEGY DEFINITION  (changing any of this changes config_hash,
 # which invalidates an old edge_report.json)
@@ -656,6 +659,7 @@ def clean(obj):
 
 def split_periods(oos):
     """Chronological split with forward-label overlap purged at each boundary."""
+    global PURGED_BOUNDARY_SAMPLES
     n = len(oos)
     i1 = int(n * DEV_FRACTION)
     i2 = int(n * (DEV_FRACTION + SELECTION_FRACTION))
@@ -670,6 +674,10 @@ def split_periods(oos):
 
     dev = purge(dev_raw, sel_raw)
     sel = purge(sel_raw, fin)
+    PURGED_BOUNDARY_SAMPLES = {
+        "development": len(dev_raw) - len(dev),
+        "selection": len(sel_raw) - len(sel),
+    }
     return dev, sel, fin
 
 
@@ -686,7 +694,7 @@ def run_research(bars):
         "data_end": bars.index[-1].isoformat(),
         "round_trip_cost_pct": ROUND_TRIP_COST * 100,
         "embargo_bars": EMBARGO,
-        "research_version": "V12",
+        "research_version": V12_VERSION,\n        "purged_boundary_samples": dict(PURGED_BOUNDARY_SAMPLES),
         "bootstrap_method": "calendar-time moving-block; hourly bins; non-circular",
         "split_policy": "chronological with LABEL_FORWARD_BARS outcome purge",
         "simulation_spacing": "re-entry at prior exit open boundary",
