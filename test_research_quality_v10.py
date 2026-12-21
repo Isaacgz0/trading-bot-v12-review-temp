@@ -79,6 +79,13 @@ class TestResearchQualityV10(unittest.TestCase):
                 f.write(",".join(map(str, row)) + "\n")
         stub._append_row = _append_row
         stub._file_has_key = lambda path, key: Path(path).exists() and key in Path(path).read_text(encoding="utf-8")
+        original_execution = sys.modules.get("v8_execution")
+        def restore_execution_module():
+            if original_execution is None:
+                sys.modules.pop("v8_execution", None)
+            else:
+                sys.modules["v8_execution"] = original_execution
+        self.addCleanup(restore_execution_module)
         sys.modules["v8_execution"] = stub
 
         import bot_v8
