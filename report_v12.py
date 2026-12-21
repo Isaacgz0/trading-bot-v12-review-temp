@@ -61,9 +61,7 @@ def _health(lines, status, edge):
     lines.append(f"Entry policy: {status.get('entry_policy')}")
     lines.append(f"Edge gate: {'OPEN' if status.get('entries_permitted_by_edge_gate') else 'CLOSED'} ({status.get('edge_gate_note')})")
 
-    if status.get("entry_policy") == "paper_explore":
-        lines.append("NOTE: explore mode trades WITHOUT a validated edge (paper plumbing test).")
-
+    
     if status.get("position_mismatch"):
         lines.append("WARNING: broker position does not match the bot's ledger.")
     if status.get("untracked_orders"):
@@ -298,7 +296,7 @@ def build_report(base="."):
     state = _load_json(base / "bot_state.json")
     edge = _load_json(base / "edge_report_v12.json")
 
-    lines = [f"BTC BOT V8 DAILY REPORT   {datetime.now(timezone.utc):%Y-%m-%d %H:%M} UTC"]
+    lines = [f"BTC BOT V12 DAILY REPORT   {datetime.now(timezone.utc):%Y-%m-%d %H:%M} UTC"]
 
     _health(lines, status, edge)
     _edge_section(lines, edge)
