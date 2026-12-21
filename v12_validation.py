@@ -704,7 +704,7 @@ def run_research(bars):
         report.update({
             "verdict": "INCONCLUSIVE",
             "buy_edge": None,
-            "reasons": ["Not enough history for walk-forward validation."],
+            "reasons": ["Not enough history for walk-forward validation."],\n            "holdout_status": "UNAVAILABLE",
         })
         return clean(report)
 
