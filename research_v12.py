@@ -3,9 +3,9 @@ Run V12 statistical validation and write edge_report_v12.json. Existing V11 repo
 
     python research_v12.py                       # download 730 days of BTC/USD, validate
     python research_v12.py --days 540
-    python research_v8.py --csv bars.csv        # your own hourly bars
-    python research_v8.py --synthetic edge      # demo on fake data (cannot unlock the bot)
-    python research_v8.py --synthetic noedge
+    python research_v12.py --csv bars.csv        # your own hourly bars
+    python research_v12.py --synthetic edge      # demo on fake data (cannot unlock the bot)
+    python research_v12.py --synthetic noedge
 
 How to read the result
   EDGE_LIKELY   positive after costs in a final period nobody tuned on, robust to higher
