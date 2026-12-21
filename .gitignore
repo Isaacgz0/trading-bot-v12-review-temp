@@ -1,0 +1,26 @@
+# Credentials and local runtime state
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+secrets/
+credentials/
+config.local.json
+
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+
+# Research outputs and broker state
+edge_report*.json
+research_history*.json
+bot_state.json
+status.json
+fills.csv
+trades.csv
+predictions.csv
+daily_reports/
+logs/
