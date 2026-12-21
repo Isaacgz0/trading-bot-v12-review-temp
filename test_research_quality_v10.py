@@ -38,15 +38,16 @@ class TestResearchQualityV10(unittest.TestCase):
         self.assertFalse(bool(ds.iloc[signal_idx]["data_valid"]))
 
     def test_simulate_trades_allows_exit_boundary_reentry(self):
+        import v12_validation as V12
         idx = pd.date_range("2025-01-01", periods=20, freq="h", tz="UTC")
         period = pd.DataFrame({
             "future_return": np.full(20, 0.02),
         }, index=idx)
         mask = pd.Series(True, index=idx)
-        trades = V.simulate_trades(period, mask)
+        trades = V12.simulate_trades(period, mask)
         # First signal at t=0 exits at t=4; next eligible signal is t=3 (exits at t=8).
         self.assertEqual(trades.iloc[0]["exit_time"], idx[0] + pd.Timedelta(hours=V.LABEL_FORWARD_BARS))
-        self.assertEqual(trades.iloc[1]["exit_time"], idx[3] + pd.Timedelta(hours=V.LABEL_FORWARD_BARS)) + pd.Timedelta(hours=V.LABEL_FORWARD_BARS))
+        self.assertEqual(trades.iloc[1]["exit_time"], idx[3] + pd.Timedelta(hours=V.LABEL_FORWARD_BARS))
 
     def test_positive_control_is_detectable(self):
         report = V.run_research(V.synthetic_bars(n=12000, edge=True, seed=7))
